@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>연구부 대시보드</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 16px; }
+    .row { display: flex; gap: 8px; margin-bottom: 16px; }
+    input { flex: 1; padding: 10px; font-size: 16px; }
+    button { padding: 10px 18px; font-size: 16px; cursor: pointer; }
+    pre { background: #f4f5f7; padding: 14px; border-radius: 8px; overflow: auto; }
+    .err { color: #b91c1c; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>연구부 통합 대시보드</h1>
+
+  <div class="row">
+    <input id="codeInput" type="password" placeholder="입장 코드 입력" autocomplete="off" />
+    <button id="loadBtn" type="button">조회</button>
+  </div>
+
+  <p id="status"></p>
+  <pre id="result"></pre>
+
+  <script>
+    // 이전 대화에서 확인된 Apps Script 웹 앱 URL
+    const API_URL =
+      "https://script.google.com/macros/s/AKfycby81kbE7Pk6BcVT_Y3MZyT2MenWDkxKBc083QGnq3lxX_uKQP8rBYwcydi7XTGaEfM/exec";
+
+    const codeInput = document.getElementById("codeInput");
+    const loadBtn = document.getElementById("loadBtn");
+    const statusEl = document.getElementById("status");
+    const resultEl = document.getElementById("result");
+
+    async function fetchDashboard() {
+      const code = codeInput.value.trim();
+      if (!code) {
+        statusEl.className = "err";
+        statusEl.textContent = "입장 코드를 입력하세요.";
+        return;
+      }
+
+      statusEl.className = "";
+      statusEl.textContent = "불러오는 중...";
+      resultEl.textContent = "";
+
+      const url = new URL(API_URL);
+      url.searchParams.set("action", "list");
+      url.searchParams.set("code", code);
+
+      try {
+        // Apps Script는 302 리다이렉트를 거치지만 fetch가 최종 응답을 따라갑니다.
+        const res = await fetch(url.toString(), { method: "GET" });
+        const data = await res.json();
+
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+
+        statusEl.textContent = "조회 성공";
+        resultEl.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        statusEl.className = "err";
+        statusEl.textContent = `오류: ${err.message}`;
+      }
+    }
+
+    loadBtn.addEventListener("click", fetchDashboard);
+    codeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") fetchDashboard();
+    });
+  </script>
+</body>
+</html>
