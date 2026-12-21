@@ -3,73 +3,183 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>연구부 대시보드</title>
+  <title>2027 외동초 연구부 통합 대시보드</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 16px; }
-    .row { display: flex; gap: 8px; margin-bottom: 16px; }
-    input { flex: 1; padding: 10px; font-size: 16px; }
-    button { padding: 10px 18px; font-size: 16px; cursor: pointer; }
-    pre { background: #f4f5f7; padding: 14px; border-radius: 8px; overflow: auto; }
-    .err { color: #b91c1c; font-weight: 600; }
+    :root {
+      --bg: #f7f3eb;
+      --card: #fffdf9;
+      --ink: #2c2825;
+      --muted: #6c645c;
+      --line: #e4dacb;
+      --accent: #5b7c68;
+      --accent-soft: #e6efe9;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+    }
+    .wrap { max-width: 1020px; margin: 32px auto; padding: 0 18px 64px; }
+    .top {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px;
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px;
+    }
+    h1 { margin: 0; font-size: 22px; }
+    .sub { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+    .auth { display: flex; gap: 8px; align-items: center; }
+    input {
+      padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+      background: #fff; font-size: 14px; width: 170px;
+    }
+    button {
+      padding: 10px 16px; border: 0; border-radius: 10px;
+      background: var(--accent); color: #fff; font-weight: 600; cursor: pointer;
+    }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; align-items: center; }
+    .chip {
+      background: var(--card); color: var(--ink); border: 1px solid var(--line);
+      padding: 7px 13px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    }
+    .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .status { margin-left: auto; font-size: 13px; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+    .cat { background: var(--accent-soft); color: var(--accent); padding: 4px 9px; border-radius: 999px; font-weight: 700; }
+    .dday { background: var(--warn-soft); color: var(--warn); padding: 4px 9px; border-radius: 999px; font-weight: 700; }
+    .title { margin: 0; font-size: 17px; }
+    .desc { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .foot {
+      margin-top: auto; padding-top: 10px; border-top: 1px dashed var(--line);
+      display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+    }
+    .link {
+      text-decoration: none; color: var(--accent); font-weight: 700;
+      background: var(--accent-soft); padding: 6px 11px; border-radius: 8px;
+    }
   </style>
 </head>
 <body>
-  <h1>연구부 통합 대시보드</h1>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>2027 외동초 연구부 통합 대시보드</h1>
+        <p class="sub">구글 시트 실시간 연동 · 마감 D-Day 및 업무 시트 바로가기</p>
+      </div>
+      <div class="auth">
+        <input id="codeInput" type="password" placeholder="입장 코드 입력" />
+        <button id="loadBtn" type="button">조회</button>
+      </div>
+    </div>
 
-  <div class="row">
-    <input id="codeInput" type="password" placeholder="입장 코드 입력" autocomplete="off" />
-    <button id="loadBtn" type="button">조회</button>
+    <div class="toolbar">
+      <div id="filters" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+      <div id="status" class="status">입장 코드를 입력해 주세요.</div>
+    </div>
+
+    <div id="grid" class="grid"></div>
   </div>
 
-  <p id="status"></p>
-  <pre id="result"></pre>
-
   <script>
-    // 이전 대화에서 확인된 Apps Script 웹 앱 URL
     const API_URL =
-      "https://script.google.com/macros/s/AKfycby81kbE7Pk6BcVT_Y3MZyT2MenWDkxKBc083QGnq3lxX_uKQP8rBYwcydi7XTGaEfM/exec";
+      "https://script.google.com/macros/s/AKfycbyiprR5aMrbc3qiGXo_hkGFTqgusoEyn9hndByqgpGaisYGPS48iN54AC4Elg0TQbpU/exec";
+    const SHEET_BASE =
+      "https://docs.google.com/spreadsheets/d/1oc5M9Wv45bavOcamsc0vmmZAq5Gl8XGGo0h0S-IxWvA/edit";
 
-    const codeInput = document.getElementById("codeInput");
-    const loadBtn = document.getElementById("loadBtn");
-    const statusEl = document.getElementById("status");
-    const resultEl = document.getElementById("result");
+    let allItems = [];
+    let activeCategory = "전체";
 
-    async function fetchDashboard() {
-      const code = codeInput.value.trim();
-      if (!code) {
-        statusEl.className = "err";
-        statusEl.textContent = "입장 코드를 입력하세요.";
+    function resolveLink(rawLink) {
+      if (!rawLink) return "";
+      if (rawLink.startsWith("http")) return rawLink;
+      if (rawLink.startsWith("#")) return SHEET_BASE + rawLink;
+      return rawLink;
+    }
+
+    function renderFilters() {
+      const filtersEl = document.getElementById("filters");
+      const cats = ["전체", ...new Set(allItems.map((x) => x["카테고리"]).filter(Boolean))];
+      filtersEl.innerHTML = "";
+      cats.forEach((cat) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (cat === activeCategory ? " active" : "");
+        btn.textContent = cat;
+        btn.onclick = () => {
+          activeCategory = cat;
+          renderFilters();
+          renderGrid();
+        };
+        filtersEl.appendChild(btn);
+      });
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById("grid");
+      const list = activeCategory === "전체"
+        ? allItems
+        : allItems.filter((x) => x["카테고리"] === activeCategory);
+
+      if (!list.length) {
+        grid.innerHTML = '<div class="card"><p class="desc">표시할 업무가 없습니다.</p></div>';
         return;
       }
 
-      statusEl.className = "";
-      statusEl.textContent = "불러오는 중...";
-      resultEl.textContent = "";
+      grid.innerHTML = list.map((item) => {
+        const href = resolveLink(item["링크"] || "");
+        return `
+          <article class="card">
+            <div class="meta">
+              <span class="cat">${item["카테고리"] || "일반"}</span>
+              <span class="dday">${item["남은 기간"] || item["마감일"] || ""}</span>
+            </div>
+            <h2 class="title">${item["업무명"] || ""}</h2>
+            <p class="desc">${item["설명"] || ""}</p>
+            <div class="foot">
+              <span>대상: ${item["대상"] || "-"} · ${item["상태"] || ""}</span>
+              ${href ? `<a class="link" href="${href}" target="_blank" rel="noopener">바로가기 ↗</a>` : ""}
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
 
+    async function loadData() {
+      const code = document.getElementById("codeInput").value.trim();
+      const statusEl = document.getElementById("status");
+      if (!code) {
+        statusEl.textContent = "입장 코드를 입력하세요.";
+        return;
+      }
+      statusEl.textContent = "시트 데이터 불러오는 중...";
       const url = new URL(API_URL);
       url.searchParams.set("action", "list");
       url.searchParams.set("code", code);
 
       try {
-        // Apps Script는 302 리다이렉트를 거치지만 fetch가 최종 응답을 따라갑니다.
-        const res = await fetch(url.toString(), { method: "GET" });
+        const res = await fetch(url.toString());
         const data = await res.json();
-
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || `HTTP ${res.status}`);
-        }
-
-        statusEl.textContent = "조회 성공";
-        resultEl.textContent = JSON.stringify(data, null, 2);
+        if (!res.ok || !data.ok) throw new Error(data.error || "조회 실패");
+        allItems = Array.isArray(data.items) ? data.items : [];
+        activeCategory = "전체";
+        renderFilters();
+        renderGrid();
+        statusEl.textContent = `총 ${allItems.length}개 업무 연결됨`;
       } catch (err) {
-        statusEl.className = "err";
         statusEl.textContent = `오류: ${err.message}`;
       }
     }
 
-    loadBtn.addEventListener("click", fetchDashboard);
-    codeInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") fetchDashboard();
+    document.getElementById("loadBtn").addEventListener("click", loadData);
+    document.getElementById("codeInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") loadData();
     });
   </script>
 </body>
